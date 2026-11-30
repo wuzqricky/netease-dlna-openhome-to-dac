@@ -8,14 +8,14 @@ if not exist "%CSC%" (
 )
 
 echo [1/2] Building LoopBack.exe ...
-"%CSC%" /nologo /optimize /target:exe /platform:x64 /out:LoopBack.exe /r:System.dll /r:System.Xml.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll LoopBack.cs
+"%CSC%" /nologo /optimize /target:exe /platform:x64 /win32icon:app.ico /out:LoopBack.exe /r:System.dll /r:System.Xml.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll LoopBack.cs
 if errorlevel 1 (
     echo [ERROR] LoopBack.exe build failed.
     exit /b 1
 )
 
 echo [2/2] Building LoopBackTray.exe ...
-"%CSC%" /nologo /optimize /target:winexe /platform:x64 /out:LoopBackTray.exe /r:System.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll TrayApp.cs
+"%CSC%" /nologo /optimize /target:winexe /platform:x64 /win32icon:app.ico /out:LoopBackTray.exe /r:System.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll TrayApp.cs
 if errorlevel 1 (
     echo [ERROR] LoopBackTray.exe build failed.
     exit /b 1
