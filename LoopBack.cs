@@ -199,6 +199,7 @@ internal sealed class Program
                 case "dlna": return CmdDlna(args);
                 case "--tray": return CmdTray(args);
                 case "checkcable": return CmdCheckCable();
+                case "listrenderers": return CmdListRenderers();
                 default:
                     PrintUsage();
                     return 2;
@@ -376,6 +377,16 @@ internal sealed class Program
             }
         }
         return 1;
+    }
+
+    private static int CmdListRenderers()
+    {
+        var rs = DiscoverRenderers();
+        foreach (var r in rs)
+        {
+            Console.WriteLine(r.Ip + "\t" + r.Name);
+        }
+        return 0;
     }
 
     private static string DescribeTag(ushort tag)
