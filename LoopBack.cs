@@ -198,6 +198,7 @@ internal sealed class Program
                 case "play": return CmdPlay(args);
                 case "dlna": return CmdDlna(args);
                 case "--tray": return CmdTray(args);
+                case "checkcable": return CmdCheckCable();
                 default:
                     PrintUsage();
                     return 2;
@@ -353,6 +354,28 @@ internal sealed class Program
             Console.WriteLine("  有效位 : {0}", ext.wValidBitsPerSample);
         }
         return 0;
+    }
+
+    private static int CmdCheckCable()
+    {
+        IMMDeviceEnumerator en = GetEnumerator();
+        IMMDeviceCollection coll;
+        Check(en.EnumAudioEndpoints(Native.eRender, Native.DEVICE_STATE_ACTIVE, out coll), "EnumAudioEndpoints");
+        uint count;
+        Check(coll.GetCount(out count), "GetCount");
+        for (uint i = 0; i < count; i++)
+        {
+            IMMDevice dev;
+            if (coll.Item(i, out dev) != 0) continue;
+            string name = GetFriendlyName(dev);
+            if (name.IndexOf("CABLE", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                name.IndexOf("VB-Audio", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                Console.WriteLine(name);
+                return 0;
+            }
+        }
+        return 1;
     }
 
     private static string DescribeTag(ushort tag)
