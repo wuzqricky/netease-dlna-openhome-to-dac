@@ -15,7 +15,7 @@ if errorlevel 1 (
 )
 
 echo [2/2] Building LoopBackTray.exe ...
-"%CSC%" /nologo /optimize /target:winexe /platform:x64 /win32icon:app.ico /out:LoopBackTray.exe /r:System.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll TrayApp.cs
+"%CSC%" /nologo /optimize /target:winexe /platform:x64 /win32icon:app.ico /out:LoopBackTray.exe /r:System.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll TrayApp.cs
 if errorlevel 1 (
     echo [ERROR] LoopBackTray.exe build failed.
     exit /b 1
