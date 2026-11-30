@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Net;
 using System.Windows.Forms;
 
 // 托盘控制器（GUI 程序，无控制台窗口）
@@ -50,6 +51,8 @@ internal static class TrayApp
             Application.Exit();
         });
         s_icon.ContextMenuStrip = menu;
+
+        EnsureCable();
 
         ShowToast("网易云推流已开始运行");
 
@@ -113,6 +116,78 @@ internal static class TrayApp
             s_icon.Text = "网易云推流到 VeroX（已停止）";
             if (!s_manualStop)
                 s_icon.ShowBalloonTip(3000, "网易云推流", "推流进程已结束", ToolTipIcon.Warning);
+        }
+    }
+
+    private static void EnsureCable()
+    {
+        if (s_cap.IndexOf("CABLE", StringComparison.OrdinalIgnoreCase) < 0) return;
+        if (CheckCableInstalled()) return;
+        var r = MessageBox.Show(
+            "未检测到 VB-Audio Virtual Cable（用于“只推网易云”的捕获设备）。\n\n是否现在下载并安装？",
+            "网易云推流", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+        if (r == DialogResult.Yes) InstallCable();
+    }
+
+    private static bool CheckCableInstalled()
+    {
+        try
+        {
+            var psi = new ProcessStartInfo();
+            psi.FileName = LoopBackExe;
+            psi.Arguments = "checkcable";
+            psi.CreateNoWindow = true;
+            psi.UseShellExecute = false;
+            using (var p = Process.Start(psi))
+            {
+                p.WaitForExit(8000);
+                return p.ExitCode == 0;
+            }
+        }
+        catch { return true; }
+    }
+
+    private static void InstallCable()
+    {
+        try
+        {
+            const string url = "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack43.zip";
+            string zip = Path.Combine(Path.GetTempPath(), "VBCABLE_Driver_Pack43.zip");
+            string dir = Path.Combine(Path.GetTempPath(), "VBCABLE_Install");
+
+            using (var wc = new WebClient())
+            {
+                wc.Proxy = null;
+                wc.DownloadFile(url, zip);
+            }
+
+            if (Directory.Exists(dir)) { try { Directory.Delete(dir, true); } catch { } }
+            System.IO.Compression.ZipFile.ExtractToDirectory(zip, dir);
+
+            string setup = null;
+            foreach (var f in Directory.GetFiles(dir, "VBCABLE_Setup_x64.exe", SearchOption.AllDirectories))
+            { setup = f; break; }
+            if (setup == null)
+            {
+                MessageBox.Show("安装包解压后未找到 VBCABLE_Setup_x64.exe，请手动到 https://vb-audio.com/Cable 下载安装。",
+                    "网易云推流", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            var psi = new ProcessStartInfo();
+            psi.FileName = setup;
+            psi.Arguments = "-i -h";
+            psi.Verb = "runas";
+            psi.UseShellExecute = true;
+            Process.Start(psi);
+
+            MessageBox.Show("已启动 VB-Cable 安装程序（如弹出 UAC 和“是否安装此设备软件”请允许）。\n\n安装完成后建议重启电脑；重启后再运行本程序即可正常“只推网易云”。",
+                "网易云推流", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("下载/安装 VB-Cable 失败：" + ex.Message + "\n\n请手动到 https://vb-audio.com/Cable 下载安装。",
+                "网易云推流", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
