@@ -176,12 +176,23 @@ internal static class TrayApp
 
             var psi = new ProcessStartInfo();
             psi.FileName = setup;
-            psi.Arguments = "-i -h";
-            psi.Verb = "runas";
+            psi.Verb = "runas"; // 装驱动需要管理员，触发 UAC
             psi.UseShellExecute = true;
-            Process.Start(psi);
+            try
+            {
+                Process.Start(psi);
+            }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                if (ex.NativeErrorCode == 1223) // 用户取消了 UAC
+                {
+                    MessageBox.Show("已取消安装。", "网易云推流", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
+                throw;
+            }
 
-            MessageBox.Show("已启动 VB-Cable 安装程序（如弹出 UAC 和“是否安装此设备软件”请允许）。\n\n安装完成后建议重启电脑；重启后再运行本程序即可正常“只推网易云”。",
+            MessageBox.Show("已启动 VB-Cable 安装程序，请在弹出的安装窗口里按提示完成安装（如弹出 UAC 和“是否安装此设备软件”请允许）。\n\n安装完成后建议重启电脑；重启后再运行本程序即可正常“只推网易云”。",
                 "网易云推流", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
