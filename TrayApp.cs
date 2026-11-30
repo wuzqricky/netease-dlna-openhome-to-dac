@@ -34,7 +34,8 @@ internal static class TrayApp
         Application.SetCompatibleTextRenderingDefault(false);
 
         s_icon = new NotifyIcon();
-        s_icon.Icon = SystemIcons.Application;
+        try { s_icon.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); }
+        catch { s_icon.Icon = SystemIcons.Application; }
         s_icon.Text = "网易云推流到 VeroX";
         s_icon.Visible = true;
 
