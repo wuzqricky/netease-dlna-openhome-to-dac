@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Net;
+using System.Text;
+using System.Threading;
 using System.Windows.Forms;
 
 // 托盘控制器（GUI 程序，无控制台窗口）
@@ -18,6 +20,8 @@ internal static class TrayApp
     private static string s_cap = "CABLE Input";
     private static int s_bits = 24;
     private static bool s_autoStart = true;
+    private static ToolStripMenuItem s_devicesItem;
+    private static volatile List<RendererEntry> s_pendingRenderers;
 
     [STAThread]
     private static int Main(string[] args)
@@ -44,6 +48,11 @@ internal static class TrayApp
         menu.Items.Add("开始推流", null, (s, e) => StartStreaming());
         menu.Items.Add("停止推流", null, (s, e) => StopStreaming());
         menu.Items.Add(new ToolStripSeparator());
+
+        s_devicesItem = new ToolStripMenuItem("推流设备");
+        menu.Items.Add(s_devicesItem);
+
+        menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("退出", null, (s, e) =>
         {
             StopStreaming();
@@ -58,10 +67,19 @@ internal static class TrayApp
 
         if (s_autoStart) StartStreaming();
 
+        // 后台扫描局域网设备
+        StartDiscovery();
+
         var timer = new System.Windows.Forms.Timer();
         timer.Interval = 3000;
         timer.Tick += (s, e) => MonitorChild();
         timer.Start();
+
+        // 轮询设备扫描结果并刷新菜单
+        var discTimer = new System.Windows.Forms.Timer();
+        discTimer.Interval = 500;
+        discTimer.Tick += (s, e) => { if (s_pendingRenderers != null) RebuildDevicesMenu(); };
+        discTimer.Start();
 
         Application.Run();
         return 0;
@@ -200,6 +218,101 @@ internal static class TrayApp
             MessageBox.Show("下载/安装 VB-Cable 失败：" + ex.Message + "\n\n请手动到 https://vb-audio.com/Cable 下载安装。",
                 "网易云推流", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
+    }
+
+    private static void StartDiscovery()
+    {
+        s_pendingRenderers = null;
+        SetScanningMenu();
+        Thread t = new Thread(() =>
+        {
+            var list = new List<RendererEntry>();
+            try
+            {
+                var psi = new ProcessStartInfo();
+                psi.FileName = LoopBackExe;
+                psi.Arguments = "listrenderers";
+                psi.CreateNoWindow = true;
+                psi.UseShellExecute = false;
+                psi.RedirectStandardOutput = true;
+                psi.StandardOutputEncoding = Encoding.UTF8;
+                using (var p = Process.Start(psi))
+                {
+                    string output = p.StandardOutput.ReadToEnd();
+                    p.WaitForExit();
+                    foreach (var line in output.Split('\n'))
+                    {
+                        var parts = line.Trim().Split('\t');
+                        if (parts.Length >= 2 && !string.IsNullOrEmpty(parts[0]) && !string.IsNullOrEmpty(parts[1]))
+                            list.Add(new RendererEntry { Ip = parts[0].Trim(), Name = parts[1].Trim() });
+                    }
+                }
+            }
+            catch { }
+            s_pendingRenderers = list;
+        });
+        t.IsBackground = true;
+        t.Start();
+    }
+
+    private static void SetScanningMenu()
+    {
+        if (s_devicesItem == null) return;
+        s_devicesItem.DropDownItems.Clear();
+        var refreshItem = new ToolStripMenuItem("刷新设备列表");
+        refreshItem.Click += (s, e) => StartDiscovery();
+        s_devicesItem.DropDownItems.Add(refreshItem);
+        s_devicesItem.DropDownItems.Add(new ToolStripSeparator());
+        s_devicesItem.DropDownItems.Add(new ToolStripMenuItem("扫描中…") { Enabled = false });
+    }
+
+    private static void RebuildDevicesMenu()
+    {
+        if (s_devicesItem == null) return;
+        var list = s_pendingRenderers;
+        if (list == null) return;
+        s_pendingRenderers = null;
+
+        s_devicesItem.DropDownItems.Clear();
+        var refreshItem = new ToolStripMenuItem("刷新设备列表");
+        refreshItem.Click += (s, e) => StartDiscovery();
+        s_devicesItem.DropDownItems.Add(refreshItem);
+        s_devicesItem.DropDownItems.Add(new ToolStripSeparator());
+
+        if (list.Count == 0)
+        {
+            s_devicesItem.DropDownItems.Add(new ToolStripMenuItem("（未发现设备）") { Enabled = false });
+            return;
+        }
+        foreach (var r in list)
+        {
+            var item = new ToolStripMenuItem(r.Name);
+            item.Tag = r.Ip;
+            item.Checked = r.Ip == s_renderer ||
+                r.Name.IndexOf(s_renderer, StringComparison.OrdinalIgnoreCase) >= 0;
+            item.Click += (s, e) => SwitchTo(r.Ip, r.Name);
+            s_devicesItem.DropDownItems.Add(item);
+        }
+    }
+
+    private static void SwitchTo(string ip, string name)
+    {
+        s_renderer = ip;
+        foreach (ToolStripItem it in s_devicesItem.DropDownItems)
+        {
+            var mi = it as ToolStripMenuItem;
+            if (mi != null && mi.Tag is string)
+                mi.Checked = (string)mi.Tag == ip;
+        }
+        StopStreaming();
+        StartStreaming();
+        ShowToast("已切换到 " + name);
+    }
+
+    private sealed class RendererEntry
+    {
+        public string Ip;
+        public string Name;
     }
 
     private static readonly List<ToastForm> s_toasts = new List<ToastForm>();
