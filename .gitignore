@@ -1,0 +1,16 @@
+# 编译产物
+*.exe
+*.pdb
+*.dll
+*.log
+*.tmp
+
+# 用户配置
+am-exclusive.ini
+
+# 系统/编辑器
+Thumbs.db
+Desktop.ini
+.vs/
+.idea/
+*.user
