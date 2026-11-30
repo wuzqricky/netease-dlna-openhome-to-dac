@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -49,6 +50,8 @@ internal static class TrayApp
         });
         s_icon.ContextMenuStrip = menu;
 
+        ShowToast("网易云推流已开始运行");
+
         if (s_autoStart) StartStreaming();
 
         var timer = new System.Windows.Forms.Timer();
@@ -79,7 +82,7 @@ internal static class TrayApp
             s_child = Process.Start(psi);
             s_manualStop = false;
             s_icon.Text = "网易云推流到 VeroX（推流中）";
-            s_icon.ShowBalloonTip(2500, "网易云推流", "已开始推流", ToolTipIcon.Info);
+            ShowToast("已开始推流");
         }
         catch (Exception ex)
         {
@@ -97,6 +100,7 @@ internal static class TrayApp
             s_child = null;
         }
         s_icon.Text = "网易云推流到 VeroX（已停止）";
+        ShowToast("已停止推流");
     }
 
     private static void MonitorChild()
@@ -108,6 +112,73 @@ internal static class TrayApp
             s_icon.Text = "网易云推流到 VeroX（已停止）";
             if (!s_manualStop)
                 s_icon.ShowBalloonTip(3000, "网易云推流", "推流进程已结束", ToolTipIcon.Warning);
+        }
+    }
+
+    private static readonly List<ToastForm> s_toasts = new List<ToastForm>();
+
+    private static void ShowToast(string text)
+    {
+        try
+        {
+            var f = new ToastForm();
+            f.Width = 300;
+            f.Height = 64;
+            var wa = Screen.PrimaryScreen.WorkingArea;
+            f.Location = new Point(wa.Right - f.Width - 24, wa.Bottom - f.Height - 48);
+
+            var lbl = new Label();
+            lbl.Dock = DockStyle.Fill;
+            lbl.Text = text;
+            lbl.TextAlign = ContentAlignment.MiddleCenter;
+            lbl.ForeColor = Color.White;
+            lbl.Font = new Font("Microsoft YaHei UI", 10f);
+            lbl.Padding = new Padding(8);
+            f.Controls.Add(lbl);
+
+            lock (s_toasts) s_toasts.Add(f);
+            f.FormClosed += (s, e) => { lock (s_toasts) s_toasts.Remove(f); };
+            f.Show();
+        }
+        catch { }
+    }
+
+    private sealed class ToastForm : Form
+    {
+        private System.Windows.Forms.Timer _timer;
+
+        public ToastForm()
+        {
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            TopMost = true;
+            StartPosition = FormStartPosition.Manual;
+            BackColor = Color.FromArgb(32, 32, 32);
+        }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                var cp = base.CreateParams;
+                cp.ExStyle |= 0x08000000; // WS_EX_NOACTIVATE：不抢焦点
+                cp.ExStyle |= 0x00000080; // WS_EX_TOOLWINDOW：不出现在 Alt+Tab
+                return cp;
+            }
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            _timer = new System.Windows.Forms.Timer { Interval = 2500 };
+            _timer.Tick += (s, ev) => { _timer.Stop(); Close(); };
+            _timer.Start();
+        }
+
+        protected override void OnClosed(EventArgs e)
+        {
+            base.OnClosed(e);
+            if (_timer != null) _timer.Dispose();
         }
     }
 }
