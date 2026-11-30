@@ -35,6 +35,8 @@ internal static class TrayApp
             else if (!a.StartsWith("--")) s_renderer = a;
         }
 
+        LoadConfig();
+
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
 
@@ -88,6 +90,39 @@ internal static class TrayApp
     private static string LoopBackExe
     {
         get { return Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "LoopBack.exe"); }
+    }
+
+    private static string ConfigPath
+    {
+        get { return Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "config.ini"); }
+    }
+
+    private static void LoadConfig()
+    {
+        try
+        {
+            string path = ConfigPath;
+            if (!File.Exists(path)) return;
+            foreach (var line in File.ReadAllLines(path))
+            {
+                int idx = line.IndexOf('=');
+                if (idx <= 0) continue;
+                string key = line.Substring(0, idx).Trim();
+                string val = line.Substring(idx + 1).Trim();
+                if (key == "renderer" && !string.IsNullOrEmpty(val))
+                    s_renderer = val;
+            }
+        }
+        catch { }
+    }
+
+    private static void SaveConfig()
+    {
+        try
+        {
+            File.WriteAllText(ConfigPath, "renderer=" + s_renderer + "\r\n", Encoding.UTF8);
+        }
+        catch { }
     }
 
     private static void StartStreaming()
@@ -298,6 +333,7 @@ internal static class TrayApp
     private static void SwitchTo(string ip, string name)
     {
         s_renderer = ip;
+        SaveConfig();
         foreach (ToolStripItem it in s_devicesItem.DropDownItems)
         {
             var mi = it as ToolStripMenuItem;
